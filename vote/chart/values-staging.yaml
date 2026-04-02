@@ -1,0 +1,15 @@
+# Staging environment values for Vote service
+replicaCount: 1
+
+image: us-central1-docker.pkg.dev/data-processing-487312/microservices-staging/vote
+
+resources:
+  requests:
+    cpu: 100m
+    memory: 256Mi
+  limits:
+    cpu: 250m
+    memory: 512Mi
+
+ingress:
+  host: vote-staging.example.com

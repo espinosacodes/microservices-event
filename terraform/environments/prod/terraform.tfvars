@@ -1,0 +1,12 @@
+project_id         = "data-processing-487312"
+region             = "us-central1"
+environment        = "prod"
+cluster_name       = "microservices-demo"
+node_machine_type  = "e2-standard-2"
+min_node_count     = 2
+max_node_count     = 5
+initial_node_count = 2
+vpc_name           = "microservices-vpc"
+subnet_cidr        = "10.20.0.0/24"
+pods_cidr          = "10.21.0.0/16"
+services_cidr      = "10.22.0.0/20"

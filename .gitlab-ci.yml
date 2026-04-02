@@ -1,0 +1,59 @@
+stages:
+  - trigger
+
+variables:
+  GCP_PROJECT_ID: ${GCP_PROJECT_ID}
+  GCP_REGION: "us-central1"
+  ARTIFACT_REGISTRY: "${GCP_REGION}-docker.pkg.dev/${GCP_PROJECT_ID}/microservices-${CI_ENVIRONMENT_SLUG}"
+
+# -------------------------------------------------------------------
+# Vote Service Pipeline (Java)
+# -------------------------------------------------------------------
+vote:
+  stage: trigger
+  trigger:
+    include: vote/.gitlab-ci.yml
+    strategy: depend
+  rules:
+    - changes:
+        - vote/**/*
+      when: always
+
+# -------------------------------------------------------------------
+# Worker Service Pipeline (Go)
+# -------------------------------------------------------------------
+worker:
+  stage: trigger
+  trigger:
+    include: worker/.gitlab-ci.yml
+    strategy: depend
+  rules:
+    - changes:
+        - worker/**/*
+      when: always
+
+# -------------------------------------------------------------------
+# Result Service Pipeline (Node.js)
+# -------------------------------------------------------------------
+result:
+  stage: trigger
+  trigger:
+    include: result/.gitlab-ci.yml
+    strategy: depend
+  rules:
+    - changes:
+        - result/**/*
+      when: always
+
+# -------------------------------------------------------------------
+# Infrastructure Pipeline (Terraform)
+# -------------------------------------------------------------------
+infrastructure:
+  stage: trigger
+  trigger:
+    include: terraform/.gitlab-ci.yml
+    strategy: depend
+  rules:
+    - changes:
+        - terraform/**/*
+      when: always

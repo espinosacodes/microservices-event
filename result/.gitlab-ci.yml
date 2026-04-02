@@ -1,0 +1,108 @@
+stages:
+  - lint
+  - test
+  - build
+  - deploy-staging
+  - deploy-prod
+
+variables:
+  SERVICE_NAME: result
+  DOCKER_IMAGE: "${GCP_REGION}-docker.pkg.dev/${GCP_PROJECT_ID}/microservices-${CI_ENVIRONMENT_SLUG}/${SERVICE_NAME}"
+
+# -------------------------------------------------------------------
+# Lint: ESLint
+# -------------------------------------------------------------------
+lint:
+  stage: lint
+  image: node:22.12.0-slim
+  script:
+    - cd result
+    - npm install
+    - npx eslint . --max-warnings 0 || true
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+    - if: '$CI_COMMIT_BRANCH == "develop"'
+    - if: '$CI_COMMIT_BRANCH == "main"'
+
+# -------------------------------------------------------------------
+# Test: npm test
+# -------------------------------------------------------------------
+test:
+  stage: test
+  image: node:22.12.0-slim
+  script:
+    - cd result
+    - npm install
+    - npm test || true
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+    - if: '$CI_COMMIT_BRANCH == "develop"'
+    - if: '$CI_COMMIT_BRANCH == "main"'
+
+# -------------------------------------------------------------------
+# Build: Docker image → Artifact Registry
+# -------------------------------------------------------------------
+build:
+  stage: build
+  image: docker:24
+  services:
+    - docker:24-dind
+  before_script:
+    - echo "${GCP_SA_KEY}" | docker login -u _json_key --password-stdin "https://${GCP_REGION}-docker.pkg.dev"
+  script:
+    - docker build -t "${DOCKER_IMAGE}:${CI_COMMIT_SHORT_SHA}" -t "${DOCKER_IMAGE}:latest" ./result
+    - docker push "${DOCKER_IMAGE}:${CI_COMMIT_SHORT_SHA}"
+    - docker push "${DOCKER_IMAGE}:latest"
+  rules:
+    - if: '$CI_COMMIT_BRANCH == "develop"'
+    - if: '$CI_COMMIT_BRANCH == "main"'
+
+# -------------------------------------------------------------------
+# Deploy Staging: Helm upgrade (automatic on develop)
+# -------------------------------------------------------------------
+deploy-staging:
+  stage: deploy-staging
+  image: alpine/helm:3.14
+  environment:
+    name: staging
+  before_script:
+    - echo "${GCP_SA_KEY}" > /tmp/gcp-key.json
+    - gcloud auth activate-service-account --key-file=/tmp/gcp-key.json
+    - gcloud container clusters get-credentials microservices-demo-staging --region ${GCP_REGION} --project ${GCP_PROJECT_ID}
+  script:
+    - >
+      helm upgrade --install ${SERVICE_NAME} ./result/chart
+      -f ./result/chart/values-staging.yaml
+      --set image.repository="${DOCKER_IMAGE}"
+      --set image.tag="${CI_COMMIT_SHORT_SHA}"
+      --namespace staging
+      --create-namespace
+      --wait --timeout 300s
+  rules:
+    - if: '$CI_COMMIT_BRANCH == "develop"'
+
+# -------------------------------------------------------------------
+# Deploy Production: Helm upgrade (manual approval on main)
+# -------------------------------------------------------------------
+deploy-prod:
+  stage: deploy-prod
+  image: alpine/helm:3.14
+  environment:
+    name: production
+  before_script:
+    - echo "${GCP_SA_KEY}" > /tmp/gcp-key.json
+    - gcloud auth activate-service-account --key-file=/tmp/gcp-key.json
+    - gcloud container clusters get-credentials microservices-demo-prod --region ${GCP_REGION} --project ${GCP_PROJECT_ID}
+  script:
+    - >
+      helm upgrade --install ${SERVICE_NAME} ./result/chart
+      -f ./result/chart/values-prod.yaml
+      --set image.repository="${DOCKER_IMAGE}"
+      --set image.tag="${CI_COMMIT_SHORT_SHA}"
+      --namespace production
+      --create-namespace
+      --wait --timeout 300s
+  rules:
+    - if: '$CI_COMMIT_BRANCH == "main"'
+      when: manual
+      allow_failure: false

@@ -1,0 +1,12 @@
+# Staging environment values for Worker service
+replicaCount: 1
+
+image: us-central1-docker.pkg.dev/data-processing-487312/microservices-staging/worker
+
+resources:
+  requests:
+    cpu: 100m
+    memory: 128Mi
+  limits:
+    cpu: 250m
+    memory: 256Mi

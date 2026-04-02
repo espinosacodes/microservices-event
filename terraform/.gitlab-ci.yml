@@ -1,0 +1,104 @@
+stages:
+  - validate
+  - plan
+  - apply-staging
+  - apply-prod
+
+variables:
+  TF_DIR: terraform
+  TF_IN_AUTOMATION: "true"
+
+image:
+  name: hashicorp/terraform:1.9
+  entrypoint: [""]
+
+before_script:
+  - echo "${GCP_SA_KEY}" > /tmp/gcp-key.json
+  - export GOOGLE_APPLICATION_CREDENTIALS=/tmp/gcp-key.json
+
+# -------------------------------------------------------------------
+# Validate: terraform fmt + validate
+# -------------------------------------------------------------------
+validate:
+  stage: validate
+  script:
+    - cd ${TF_DIR}
+    - terraform fmt -check -recursive
+    - terraform init -backend=false
+    - terraform validate
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+    - if: '$CI_COMMIT_BRANCH == "main"'
+
+# -------------------------------------------------------------------
+# Plan Staging
+# -------------------------------------------------------------------
+plan-staging:
+  stage: plan
+  script:
+    - cd ${TF_DIR}
+    - terraform init -backend-config="bucket=${TF_STATE_BUCKET}" -backend-config="prefix=terraform/staging"
+    - terraform plan -var-file=environments/staging/terraform.tfvars -out=staging.tfplan
+  artifacts:
+    paths:
+      - ${TF_DIR}/staging.tfplan
+    expire_in: 3 days
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+    - if: '$CI_COMMIT_BRANCH == "main"'
+
+# -------------------------------------------------------------------
+# Plan Production
+# -------------------------------------------------------------------
+plan-prod:
+  stage: plan
+  script:
+    - cd ${TF_DIR}
+    - terraform init -backend-config="bucket=${TF_STATE_BUCKET}" -backend-config="prefix=terraform/prod"
+    - terraform plan -var-file=environments/prod/terraform.tfvars -out=prod.tfplan
+  artifacts:
+    paths:
+      - ${TF_DIR}/prod.tfplan
+    expire_in: 3 days
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+    - if: '$CI_COMMIT_BRANCH == "main"'
+
+# -------------------------------------------------------------------
+# Apply Staging (manual approval)
+# -------------------------------------------------------------------
+apply-staging:
+  stage: apply-staging
+  script:
+    - cd ${TF_DIR}
+    - terraform init -backend-config="bucket=${TF_STATE_BUCKET}" -backend-config="prefix=terraform/staging"
+    - terraform apply staging.tfplan
+  dependencies:
+    - plan-staging
+  environment:
+    name: staging-infra
+  rules:
+    - if: '$CI_COMMIT_BRANCH == "main"'
+      when: manual
+      allow_failure: false
+
+# -------------------------------------------------------------------
+# Apply Production (manual approval, requires staging first)
+# -------------------------------------------------------------------
+apply-prod:
+  stage: apply-prod
+  script:
+    - cd ${TF_DIR}
+    - terraform init -backend-config="bucket=${TF_STATE_BUCKET}" -backend-config="prefix=terraform/prod"
+    - terraform apply prod.tfplan
+  dependencies:
+    - plan-prod
+  needs:
+    - apply-staging
+    - plan-prod
+  environment:
+    name: production-infra
+  rules:
+    - if: '$CI_COMMIT_BRANCH == "main"'
+      when: manual
+      allow_failure: false

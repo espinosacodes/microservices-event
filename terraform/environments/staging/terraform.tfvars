@@ -1,0 +1,12 @@
+project_id         = "data-processing-487312"
+region             = "us-central1"
+environment        = "staging"
+cluster_name       = "microservices-demo"
+node_machine_type  = "e2-medium"
+min_node_count     = 1
+max_node_count     = 2
+initial_node_count = 1
+vpc_name           = "microservices-vpc"
+subnet_cidr        = "10.10.0.0/24"
+pods_cidr          = "10.11.0.0/16"
+services_cidr      = "10.12.0.0/20"

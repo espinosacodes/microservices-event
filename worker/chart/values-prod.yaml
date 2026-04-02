@@ -1,0 +1,12 @@
+# Production environment values for Worker service
+replicaCount: 2
+
+image: us-central1-docker.pkg.dev/data-processing-487312/microservices-prod/worker
+
+resources:
+  requests:
+    cpu: 250m
+    memory: 256Mi
+  limits:
+    cpu: 500m
+    memory: 512Mi
