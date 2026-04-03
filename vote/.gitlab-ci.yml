@@ -71,14 +71,14 @@ build:
 # -------------------------------------------------------------------
 deploy-staging:
   stage: deploy-staging
-  image: google/cloud-sdk:slim
+  image: google/cloud-sdk:latest
   environment:
     name: staging
   before_script:
     - gcloud auth activate-service-account --key-file="${GCP_SA_KEY}"
+    - gcloud components install gke-gcloud-auth-plugin kubectl --quiet
     - gcloud container clusters get-credentials microservices-demo-staging --region ${GCP_REGION} --project ${GCP_PROJECT_ID}
-    - gcloud components install gke-gcloud-auth-plugin --quiet 2>/dev/null || true
-    - curl https://raw.githubusercontent.com/helm/helm/main/scripts/get-helm-3 | bash
+    - curl -fsSL https://raw.githubusercontent.com/helm/helm/main/scripts/get-helm-3 | bash
   script:
     - >
       helm upgrade --install ${SERVICE_NAME} ./vote/chart
@@ -96,14 +96,14 @@ deploy-staging:
 # -------------------------------------------------------------------
 deploy-prod:
   stage: deploy-prod
-  image: google/cloud-sdk:slim
+  image: google/cloud-sdk:latest
   environment:
     name: production
   before_script:
     - gcloud auth activate-service-account --key-file="${GCP_SA_KEY}"
+    - gcloud components install gke-gcloud-auth-plugin kubectl --quiet
     - gcloud container clusters get-credentials microservices-demo-prod --region ${GCP_REGION} --project ${GCP_PROJECT_ID}
-    - gcloud components install gke-gcloud-auth-plugin --quiet 2>/dev/null || true
-    - curl https://raw.githubusercontent.com/helm/helm/main/scripts/get-helm-3 | bash
+    - curl -fsSL https://raw.githubusercontent.com/helm/helm/main/scripts/get-helm-3 | bash
   script:
     - >
       helm upgrade --install ${SERVICE_NAME} ./vote/chart
