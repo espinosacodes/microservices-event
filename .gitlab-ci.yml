@@ -4,7 +4,6 @@ stages:
 variables:
   GCP_PROJECT_ID: ${GCP_PROJECT_ID}
   GCP_REGION: "us-central1"
-  ARTIFACT_REGISTRY: "${GCP_REGION}-docker.pkg.dev/${GCP_PROJECT_ID}/microservices-${CI_ENVIRONMENT_SLUG}"
 
 # -------------------------------------------------------------------
 # Vote Service Pipeline (Java)

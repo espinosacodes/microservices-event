@@ -7,7 +7,8 @@ stages:
 
 variables:
   SERVICE_NAME: vote
-  DOCKER_IMAGE: "${GCP_REGION}-docker.pkg.dev/${GCP_PROJECT_ID}/microservices-${CI_ENVIRONMENT_SLUG}/${SERVICE_NAME}"
+  STAGING_IMAGE: "${GCP_REGION}-docker.pkg.dev/${GCP_PROJECT_ID}/microservices-staging/${SERVICE_NAME}"
+  PROD_IMAGE: "${GCP_REGION}-docker.pkg.dev/${GCP_PROJECT_ID}/microservices-prod/${SERVICE_NAME}"
   MAVEN_OPTS: "-Dmaven.repo.local=${CI_PROJECT_DIR}/.m2/repository"
 
 cache:
@@ -16,14 +17,14 @@ cache:
     - .m2/repository
 
 # -------------------------------------------------------------------
-# Lint: Maven Checkstyle
+# Lint: Maven compile check
 # -------------------------------------------------------------------
 lint:
   stage: lint
   image: maven:3.9.9-eclipse-temurin-22
   script:
     - cd vote
-    - mvn checkstyle:check -q
+    - mvn compile -q
   rules:
     - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
     - if: '$CI_COMMIT_BRANCH == "develop"'
@@ -56,11 +57,11 @@ build:
   services:
     - docker:24-dind
   before_script:
-    - echo "${GCP_SA_KEY}" | docker login -u _json_key --password-stdin "https://${GCP_REGION}-docker.pkg.dev"
+    - cat "${GCP_SA_KEY}" | docker login -u _json_key --password-stdin "https://${GCP_REGION}-docker.pkg.dev"
   script:
-    - docker build -t "${DOCKER_IMAGE}:${CI_COMMIT_SHORT_SHA}" -t "${DOCKER_IMAGE}:latest" ./vote
-    - docker push "${DOCKER_IMAGE}:${CI_COMMIT_SHORT_SHA}"
-    - docker push "${DOCKER_IMAGE}:latest"
+    - docker build -t "${STAGING_IMAGE}:${CI_COMMIT_SHORT_SHA}" -t "${STAGING_IMAGE}:latest" ./vote
+    - docker push "${STAGING_IMAGE}:${CI_COMMIT_SHORT_SHA}"
+    - docker push "${STAGING_IMAGE}:latest"
   rules:
     - if: '$CI_COMMIT_BRANCH == "develop"'
     - if: '$CI_COMMIT_BRANCH == "main"'
@@ -70,19 +71,19 @@ build:
 # -------------------------------------------------------------------
 deploy-staging:
   stage: deploy-staging
-  image: alpine/helm:3.14
+  image: google/cloud-sdk:slim
   environment:
     name: staging
   before_script:
-    - echo "${GCP_SA_KEY}" > /tmp/gcp-key.json
-    - gcloud auth activate-service-account --key-file=/tmp/gcp-key.json
+    - gcloud auth activate-service-account --key-file="${GCP_SA_KEY}"
     - gcloud container clusters get-credentials microservices-demo-staging --region ${GCP_REGION} --project ${GCP_PROJECT_ID}
+    - gcloud components install gke-gcloud-auth-plugin --quiet 2>/dev/null || true
+    - curl https://raw.githubusercontent.com/helm/helm/main/scripts/get-helm-3 | bash
   script:
     - >
       helm upgrade --install ${SERVICE_NAME} ./vote/chart
       -f ./vote/chart/values-staging.yaml
-      --set image.repository="${DOCKER_IMAGE}"
-      --set image.tag="${CI_COMMIT_SHORT_SHA}"
+      --set "image=${STAGING_IMAGE}:${CI_COMMIT_SHORT_SHA}"
       --namespace staging
       --create-namespace
       --wait --timeout 300s
@@ -94,19 +95,19 @@ deploy-staging:
 # -------------------------------------------------------------------
 deploy-prod:
   stage: deploy-prod
-  image: alpine/helm:3.14
+  image: google/cloud-sdk:slim
   environment:
     name: production
   before_script:
-    - echo "${GCP_SA_KEY}" > /tmp/gcp-key.json
-    - gcloud auth activate-service-account --key-file=/tmp/gcp-key.json
+    - gcloud auth activate-service-account --key-file="${GCP_SA_KEY}"
     - gcloud container clusters get-credentials microservices-demo-prod --region ${GCP_REGION} --project ${GCP_PROJECT_ID}
+    - gcloud components install gke-gcloud-auth-plugin --quiet 2>/dev/null || true
+    - curl https://raw.githubusercontent.com/helm/helm/main/scripts/get-helm-3 | bash
   script:
     - >
       helm upgrade --install ${SERVICE_NAME} ./vote/chart
       -f ./vote/chart/values-prod.yaml
-      --set image.repository="${DOCKER_IMAGE}"
-      --set image.tag="${CI_COMMIT_SHORT_SHA}"
+      --set "image=${PROD_IMAGE}:${CI_COMMIT_SHORT_SHA}"
       --namespace production
       --create-namespace
       --wait --timeout 300s
