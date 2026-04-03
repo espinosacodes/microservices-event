@@ -68,7 +68,7 @@ deploy-staging:
     name: staging
   before_script:
     - gcloud auth activate-service-account --key-file="${GCP_SA_KEY}"
-    - gcloud components install gke-gcloud-auth-plugin kubectl --quiet
+    - apt-get update -qq && apt-get install -y -qq google-cloud-cli-gke-gcloud-auth-plugin kubectl > /dev/null
     - gcloud container clusters get-credentials microservices-demo-staging --region ${GCP_REGION} --project ${GCP_PROJECT_ID}
     - curl -fsSL https://raw.githubusercontent.com/helm/helm/main/scripts/get-helm-3 | bash
   script:
@@ -93,7 +93,7 @@ deploy-prod:
     name: production
   before_script:
     - gcloud auth activate-service-account --key-file="${GCP_SA_KEY}"
-    - gcloud components install gke-gcloud-auth-plugin kubectl --quiet
+    - apt-get update -qq && apt-get install -y -qq google-cloud-cli-gke-gcloud-auth-plugin kubectl > /dev/null
     - gcloud container clusters get-credentials microservices-demo-prod --region ${GCP_REGION} --project ${GCP_PROJECT_ID}
     - curl -fsSL https://raw.githubusercontent.com/helm/helm/main/scripts/get-helm-3 | bash
   script:
