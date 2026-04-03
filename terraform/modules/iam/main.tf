@@ -45,3 +45,39 @@ resource "google_project_iam_member" "gitlab_ci_storage_admin" {
   role    = "roles/storage.admin"
   member  = "serviceAccount:${google_service_account.gitlab_ci.email}"
 }
+
+resource "google_project_iam_member" "gitlab_ci_compute_admin" {
+  project = var.project_id
+  role    = "roles/compute.admin"
+  member  = "serviceAccount:${google_service_account.gitlab_ci.email}"
+}
+
+resource "google_project_iam_member" "gitlab_ci_container_admin" {
+  project = var.project_id
+  role    = "roles/container.admin"
+  member  = "serviceAccount:${google_service_account.gitlab_ci.email}"
+}
+
+resource "google_project_iam_member" "gitlab_ci_sa_admin" {
+  project = var.project_id
+  role    = "roles/iam.serviceAccountAdmin"
+  member  = "serviceAccount:${google_service_account.gitlab_ci.email}"
+}
+
+resource "google_project_iam_member" "gitlab_ci_sa_user" {
+  project = var.project_id
+  role    = "roles/iam.serviceAccountUser"
+  member  = "serviceAccount:${google_service_account.gitlab_ci.email}"
+}
+
+resource "google_project_iam_member" "gitlab_ci_artifact_admin" {
+  project = var.project_id
+  role    = "roles/artifactregistry.admin"
+  member  = "serviceAccount:${google_service_account.gitlab_ci.email}"
+}
+
+resource "google_project_iam_member" "gitlab_ci_project_iam_admin" {
+  project = var.project_id
+  role    = "roles/resourcemanager.projectIamAdmin"
+  member  = "serviceAccount:${google_service_account.gitlab_ci.email}"
+}
