@@ -1,32 +1,40 @@
-# Build stage
-FROM maven:3.9.9-eclipse-temurin-22 AS builder
+# =================================================================
+# Vote Service — Java/Spring Boot
+# Multi-stage build: Maven → Alpine JRE (~180MB final image)
+# =================================================================
+
+# --- Build stage ---
+FROM maven:3.9.9-eclipse-temurin-22-alpine AS builder
 
 WORKDIR /app
 
-# Copy only pom.xml first to leverage Docker layer caching
+# Cache Maven dependencies (only re-downloads when pom.xml changes)
 COPY pom.xml .
-RUN mvn dependency:go-offline -B
+RUN mvn dependency:go-offline -B -q
 
-# Copy source code and build
+# Build the application
 COPY src ./src
-RUN mvn clean package -DskipTests
+RUN mvn clean package -DskipTests -q
 
-# Runtime stage
-FROM eclipse-temurin:22-jre-jammy
+# --- Runtime stage ---
+# Alpine JRE is ~100MB smaller than jammy JRE
+FROM eclipse-temurin:22-jre-alpine
 
-RUN addgroup --system --gid 1001 spring && \
-    adduser --system --uid 1001 --gid 1001 spring
+RUN addgroup -S spring && adduser -S spring -G spring
 
 WORKDIR /app
 
-# Copy the JAR file from builder stage
 COPY --from=builder /app/target/*.jar app.jar
 
-# Change ownership to non-root user
 RUN chown spring:spring app.jar
 
 USER spring:spring
 
 EXPOSE 8080
 
-ENTRYPOINT ["java", "-jar", "/app/app.jar"]
+# -XX:+UseContainerSupport respects container memory limits
+# -XX:MaxRAMPercentage=75.0 uses 75% of container memory for heap
+ENTRYPOINT ["java", \
+  "-XX:+UseContainerSupport", \
+  "-XX:MaxRAMPercentage=75.0", \
+  "-jar", "/app/app.jar"]

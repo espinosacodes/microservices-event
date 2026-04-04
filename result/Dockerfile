@@ -1,33 +1,37 @@
-FROM node:22.12.0-slim
+# =================================================================
+# Result Service — Node.js/Express
+# Multi-stage build: npm ci → Alpine Node (~60MB final image)
+# =================================================================
 
-# add curl for healthcheck
-RUN apt-get update \
-    && apt-get install -y --no-install-recommends \
-    curl \
-    && rm -rf /var/lib/apt/lists/*
-
-ARG TARGETARCH
-
-# Add Tini for proper init of signals
-ENV TINI_VERSION=v0.19.0
-ADD https://github.com/krallin/tini/releases/download/${TINI_VERSION}/tini-${TARGETARCH} /tini
-RUN chmod +x /tini
+# --- Build stage: install production dependencies only ---
+FROM node:22-alpine AS builder
 
 WORKDIR /app
 
-# have nodemon available for local dev use (file watching)
-RUN npm install -g nodemon@3.1.7
-
 COPY package*.json ./
 
-RUN npm install \
- && npm cache clean --force \
- && mv /app/node_modules /node_modules
+RUN npm ci --omit=dev && npm cache clean --force
 
+# --- Runtime stage ---
+FROM node:22-alpine
+
+# Tini as PID 1 for proper signal handling
+RUN apk add --no-cache tini
+
+WORKDIR /app
+
+# Copy only production node_modules from builder
+COPY --from=builder /app/node_modules ./node_modules
+
+# Copy application code
 COPY . .
 
-ENV PORT 80
+ENV PORT=80
 
 EXPOSE 80
 
-CMD ["/tini", "--", "node", "server.js"]
+# Run as non-root
+USER node
+
+ENTRYPOINT ["/sbin/tini", "--"]
+CMD ["node", "server.js"]

@@ -1,0 +1,35 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+namespace: staging
+
+resources:
+  - ../../base
+
+# Environment-specific config injected at runtime (not baked into images)
+configMapGenerator:
+  - name: app-config
+    literals:
+      - KAFKA_BOOTSTRAP_SERVERS=kafka.staging:9092
+      - KAFKA_TOPIC=votes
+      - DATABASE_HOST=postgresql.staging
+      - DATABASE_PORT=5432
+      - DATABASE_NAME=votes
+      - OPTION_A=Burritos
+      - OPTION_B=Tacos
+      # Spring Boot env var override for Kafka
+      - SPRING_KAFKA_BOOTSTRAP_SERVERS=kafka.staging:9092
+
+secretGenerator:
+  - name: app-secrets
+    literals:
+      - DATABASE_USER=okteto
+      - DATABASE_PASSWORD=okteto
+      - DATABASE_URL=postgres://okteto:okteto@postgresql.staging:5432/votes
+
+patches:
+  - path: patches.yaml
+
+# Images are set dynamically by the CI pipeline via kubectl set image.
+# The base uses placeholder names (vote, result, worker) which are
+# overridden at deploy time with the actual registry/tag.

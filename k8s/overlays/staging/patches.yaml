@@ -1,0 +1,110 @@
+# ----- Vote: staging resource limits and replicas -----
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: vote
+spec:
+  replicas: 1
+  template:
+    spec:
+      containers:
+        - name: vote
+          resources:
+            requests:
+              cpu: 100m
+              memory: 256Mi
+            limits:
+              cpu: 250m
+              memory: 512Mi
+---
+# ----- Result: staging resource limits and replicas -----
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: result
+spec:
+  replicas: 1
+  template:
+    spec:
+      containers:
+        - name: result
+          resources:
+            requests:
+              cpu: 100m
+              memory: 128Mi
+            limits:
+              cpu: 250m
+              memory: 256Mi
+---
+# ----- Worker: staging resource limits and replicas -----
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: worker
+spec:
+  replicas: 1
+  template:
+    spec:
+      containers:
+        - name: worker
+          resources:
+            requests:
+              cpu: 100m
+              memory: 128Mi
+            limits:
+              cpu: 250m
+              memory: 256Mi
+---
+# ----- Vote HPA: staging scaling limits -----
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: vote
+spec:
+  minReplicas: 1
+  maxReplicas: 3
+---
+# ----- Result HPA: staging scaling limits -----
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: result
+spec:
+  minReplicas: 1
+  maxReplicas: 3
+---
+# ----- Vote Ingress: staging host -----
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: vote
+spec:
+  rules:
+    - host: vote-staging.example.com
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: vote
+                port:
+                  number: 8080
+---
+# ----- Result Ingress: staging host -----
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: result
+spec:
+  rules:
+    - host: result-staging.example.com
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: result
+                port:
+                  number: 80

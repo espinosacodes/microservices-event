@@ -1,24 +1,34 @@
-FROM golang:1.24.1-bookworm AS dev
+# =================================================================
+# Worker Service — Go (Kafka consumer → PostgreSQL)
+# Multi-stage build: Go compiler → Alpine (~15MB final image)
+# =================================================================
 
-COPY bashrc /root/.bashrc
+# --- Build stage ---
+FROM golang:1.24.1-alpine AS builder
 
 WORKDIR /app
 
-RUN go install github.com/codegangsta/gin@v0.0.0-20230218063734-2c98d96c9244 && \
-    go install github.com/go-delve/delve/cmd/dlv@v1.24.0 && \
-    go install golang.org/x/tools/gopls@v0.17.1 && \
-    go install github.com/air-verse/air@v1.61.5
-
-ADD go.mod ./
+# Cache Go module downloads
+COPY go.mod ./
 RUN go mod download
 
-ADD . .
-RUN go mod tidy
+# Build static binary with stripped debug info for smaller size
+COPY . .
+RUN go mod tidy && \
+    CGO_ENABLED=0 GOOS=linux go build \
+    -ldflags="-s -w" \
+    -o /worker main.go
 
-RUN --mount=type=cache,target=/root/.cache/go-build CGO_ENABLED=0 GOOS=linux go build -v -o /usr/local/bin/worker main.go
+# --- Runtime stage ---
+# Using Alpine instead of scratch for:
+#   1. Shell access (required by image-prepuller DaemonSet initContainers)
+#   2. CA certificates for TLS connections
+#   3. Timezone data
+# Adds only ~5MB over scratch
+FROM alpine:3.19
 
-FROM scratch
+RUN apk add --no-cache ca-certificates tzdata
 
-COPY --from=dev /usr/local/bin/worker /usr/local/bin/worker
+COPY --from=builder /worker /usr/local/bin/worker
 
 ENTRYPOINT ["/usr/local/bin/worker"]
