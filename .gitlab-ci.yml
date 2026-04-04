@@ -211,7 +211,7 @@ cache-images:
     - CACHE_START=$(date +%s)
     - echo "============================================"
     - echo "PRE-CACHING images on all cluster nodes"
-    - echo "Tag: $IMAGE_TAG"
+    - 'echo "Tag: $IMAGE_TAG"'
     - echo "============================================"
 
     # Ensure the prepuller DaemonSet exists
@@ -233,8 +233,8 @@ cache-images:
     - NODE_COUNT=$(kubectl get nodes --no-headers | wc -l)
     - echo "============================================"
     - echo "CACHE WARMUP COMPLETE"
-    - echo "Duration: $((CACHE_END - CACHE_START))s"
-    - echo "Nodes cached: $NODE_COUNT"
+    - 'echo "Duration: $((CACHE_END - CACHE_START))s"'
+    - 'echo "Nodes cached: $NODE_COUNT"'
     - echo "============================================"
   rules:
     - if: '$CI_COMMIT_BRANCH == "dev" || $CI_COMMIT_BRANCH == "main"'
@@ -253,8 +253,8 @@ deploy-staging:
     - DEPLOY_START=$(date +%s)
     - echo "============================================"
     - echo "DEPLOYING TO STAGING"
-    - echo "Namespace: $KUBE_NAMESPACE_STAGING"
-    - echo "Image tag: $IMAGE_TAG"
+    - 'echo "Namespace: $KUBE_NAMESPACE_STAGING"'
+    - 'echo "Image tag: $IMAGE_TAG"'
     - echo "============================================"
 
     # Apply staging overlay (creates/updates deployments, services, HPA, ingress, configmaps, secrets)
@@ -324,8 +324,8 @@ promote-production:
 
     - echo "============================================"
     - echo "PROMOTING TO PRODUCTION"
-    - echo "Namespace: $KUBE_NAMESPACE_PRODUCTION"
-    - echo "Image tag: $STAGING_TAG (from staging)"
+    - 'echo "Namespace: $KUBE_NAMESPACE_PRODUCTION"'
+    - 'echo "Image tag: $STAGING_TAG (from staging)"'
     - echo "============================================"
 
     # Re-cache staging images on all nodes (handles nodes added since staging deploy)
@@ -397,9 +397,9 @@ deploy-status:
     - echo "============================================"
     - echo "DEPLOY STATUS REPORT"
     - echo "============================================"
-    - echo "Commit: $CI_COMMIT_SHA"
-    - echo "Image tag: $IMAGE_TAG"
-    - echo "Pipeline: $CI_PIPELINE_URL"
+    - 'echo "Commit: $CI_COMMIT_SHA"'
+    - 'echo "Image tag: $IMAGE_TAG"'
+    - 'echo "Pipeline: $CI_PIPELINE_URL"'
     - echo ""
 
     # Staging status
@@ -541,7 +541,7 @@ rollback:
 
     - echo "============================================"
     - echo "ROLLING BACK $ENVIRONMENT"
-    - echo "Namespace: $NS"
+    - 'echo "Namespace: $NS"'
     - 'echo "Revision: ${REVISION:-previous (latest - 1)}"'
     - echo "============================================"
 
@@ -583,7 +583,7 @@ rollback:
     - echo "============================================"
     - echo "ROLLBACK COMPLETE"
     - echo "============================================"
-    - echo "Environment: $ENVIRONMENT"
+    - 'echo "Environment: $ENVIRONMENT"'
     - 'echo "Duration: ${DURATION}s (target ~5s)"'
     - echo ""
     - echo "--- New state ---"
