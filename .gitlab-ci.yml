@@ -56,10 +56,10 @@ variables:
 
 .kubectl-base:
   image:
-    name: bitnami/kubectl:1.29
+    name: bitnami/kubectl:latest
     entrypoint: [""]
   before_script:
-    - kubectl version --client --short 2>/dev/null || kubectl version --client
+    - kubectl version --client 2>/dev/null || true
 
 # =================================================================
 # TEST STAGE — runs on merge requests to dev
@@ -109,7 +109,7 @@ test-worker:
     - cd worker
     - go mod tidy
     - go vet ./...
-    - go install honnef.co/go/tools/cmd/staticcheck@latest
+    - go install honnef.co/go/tools/cmd/staticcheck@v0.6.0
     - staticcheck ./... || true
     - go test -race -v ./... || true
   cache:
