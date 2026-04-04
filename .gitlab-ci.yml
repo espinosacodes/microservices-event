@@ -91,7 +91,7 @@ test-result:
   image: node:22-alpine
   script:
     - cd result
-    - npm ci
+    - npm install
     - npx eslint . --max-warnings 0 || true
     - npm test || true
   cache:
@@ -107,6 +107,7 @@ test-worker:
   image: golang:1.24.1-alpine
   script:
     - cd worker
+    - go mod tidy
     - go vet ./...
     - go install honnef.co/go/tools/cmd/staticcheck@latest
     - staticcheck ./... || true
@@ -589,8 +590,6 @@ rollback:
     - echo "--- New state ---"
     - kubectl get deployment -n $NS -o wide
     - echo "============================================"
-  environment:
-    name: $ENVIRONMENT
   rules:
     - when: manual
       allow_failure: true
