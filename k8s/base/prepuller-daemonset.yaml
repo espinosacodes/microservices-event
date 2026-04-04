@@ -35,10 +35,10 @@ spec:
           resources:
             requests:
               cpu: 1m
-              memory: 1Mi
+              memory: 32Mi
             limits:
-              cpu: 1m
-              memory: 1Mi
+              cpu: 10m
+              memory: 64Mi
         - name: prepull-result
           image: busybox:latest
           command: ["sh", "-c", "exit 0"]
@@ -46,10 +46,10 @@ spec:
           resources:
             requests:
               cpu: 1m
-              memory: 1Mi
+              memory: 32Mi
             limits:
-              cpu: 1m
-              memory: 1Mi
+              cpu: 10m
+              memory: 64Mi
         - name: prepull-worker
           image: busybox:latest
           command: ["sh", "-c", "exit 0"]
@@ -57,10 +57,10 @@ spec:
           resources:
             requests:
               cpu: 1m
-              memory: 1Mi
+              memory: 32Mi
             limits:
-              cpu: 1m
-              memory: 1Mi
+              cpu: 10m
+              memory: 64Mi
       containers:
         # Pause container keeps the DaemonSet pod alive with minimal resources.
         # The actual work is done by the initContainers above.
@@ -70,7 +70,7 @@ spec:
           resources:
             requests:
               cpu: 1m
-              memory: 1Mi
+              memory: 16Mi
             limits:
-              cpu: 1m
-              memory: 1Mi
+              cpu: 5m
+              memory: 32Mi
