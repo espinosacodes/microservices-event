@@ -10,6 +10,7 @@ var express = require('express'),
     transports: ['polling']
   });
 
+// Port is injected via ConfigMap in Kubernetes, defaults to 4000 for local dev
 var port = process.env.PORT || 4000;
 
 io.sockets.on('connection', function (socket) {
