@@ -1,33 +1,39 @@
 # Estrategia de Branching
 
+## Metodologia Agil: Kanban
+
+Se utiliza **Kanban** como metodologia agil, gestionando el trabajo con tablero en GitLab Issues. El flujo continuo de Kanban se adapta naturalmente a un equipo que maneja tanto desarrollo como operaciones, permitiendo priorizar y limitar el trabajo en progreso.
+
+---
+
 ## Equipos de Desarrollo: Simplified GitFlow
 
 ```mermaid
 gitGraph
     commit id: "initial"
-    branch develop
-    checkout develop
+    branch dev
+    checkout dev
     commit id: "setup"
     branch feature/001-vote-ui
     checkout feature/001-vote-ui
     commit id: "add vote button"
     commit id: "add styles"
-    checkout develop
+    checkout dev
     merge feature/001-vote-ui id: "MR #1"
     branch feature/002-result-ws
     checkout feature/002-result-ws
     commit id: "websocket impl"
-    checkout develop
+    checkout dev
     merge feature/002-result-ws id: "MR #2"
     checkout main
-    merge develop id: "Release v1.0"
+    merge dev id: "Release v1.0"
     branch hotfix/003-fix-crash
     checkout hotfix/003-fix-crash
     commit id: "fix null pointer"
     checkout main
     merge hotfix/003-fix-crash id: "MR #3 → main"
-    checkout develop
-    merge hotfix/003-fix-crash id: "MR #4 → develop"
+    checkout dev
+    merge hotfix/003-fix-crash id: "MR #4 → dev"
 ```
 
 ### Ramas
@@ -35,52 +41,58 @@ gitGraph
 | Rama | Proposito | Protegida | Despliega a |
 |------|-----------|-----------|-------------|
 | `main` | Codigo en produccion | Si | Production (manual) |
-| `develop` | Integracion de features | Si | Staging (automatico) |
-| `feature/<id>-<desc>` | Nuevas funcionalidades | No | - |
-| `bugfix/<id>-<desc>` | Correccion de bugs | No | - |
+| `dev` | Integracion de features | Si | Staging (automatico) |
+| `feature/<id>-<desc>` | Nuevas funcionalidades | No | - (solo tests en MR) |
+| `bugfix/<id>-<desc>` | Correccion de bugs | No | - (solo tests en MR) |
 | `hotfix/<id>-<desc>` | Fixes de emergencia | No | Production (urgente) |
 
 ### Flujo de Trabajo
 
 1. **Nueva funcionalidad:**
    ```
-   git checkout develop
+   git checkout dev
    git checkout -b feature/001-add-vote-animation
    # ... hacer cambios ...
    git push origin feature/001-add-vote-animation
-   # Crear MR hacia develop en GitLab
+   # Crear MR hacia dev en GitLab
+   # Pipeline ejecuta: test-vote, test-result, test-worker, test-docker-build
    ```
 
-2. **Correccion de bug:**
+2. **Merge a dev → Deploy automatico a staging:**
    ```
-   git checkout develop
-   git checkout -b bugfix/002-fix-vote-count
-   # ... corregir bug ...
-   git push origin bugfix/002-fix-vote-count
-   # Crear MR hacia develop
+   # Al aprobar y mergear el MR a dev:
+   # Pipeline ejecuta: build → cache-images → deploy-staging (automatico)
    ```
 
-3. **Hotfix de emergencia:**
+3. **Release a produccion:**
+   ```
+   # Crear MR de dev → main en GitLab
+   # Pipeline ejecuta: build → cache-images → promote-production (manual)
+   # Aprobacion manual requerida en GitLab para deploy a produccion
+   ```
+
+4. **Hotfix de emergencia:**
    ```
    git checkout main
    git checkout -b hotfix/003-fix-crash
    # ... corregir ...
    git push origin hotfix/003-fix-crash
-   # Crear MR hacia main Y hacia develop
-   ```
-
-4. **Release a produccion:**
-   ```
-   # Crear MR de develop → main en GitLab
-   # Revisar y aprobar
-   # Pipeline de produccion requiere aprobacion manual
+   # Crear MR hacia main Y hacia dev
    ```
 
 ### Reglas de Proteccion
 
 - **main**: Solo merge via MR, requiere 1 aprobacion, no push directo
-- **develop**: Solo merge via MR, requiere 1 aprobacion, no push directo
+- **dev**: Solo merge via MR, requiere 1 aprobacion, no push directo
 - Todas las ramas de feature/bugfix/hotfix se eliminan despues del merge
+
+### Que ejecuta el Pipeline segun la rama
+
+| Evento | Test | Build | Cache | Deploy Staging | Deploy Prod |
+|--------|------|-------|-------|----------------|-------------|
+| MR creado/actualizado | Si | No | No | No | No |
+| Push a `dev` | No | Si | Si | Si (auto) | No |
+| Push a `main` | No | Si | Si | No | Si (manual) |
 
 ---
 
