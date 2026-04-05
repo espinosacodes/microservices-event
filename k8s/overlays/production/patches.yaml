@@ -4,15 +4,15 @@ kind: Deployment
 metadata:
   name: vote
 spec:
-  replicas: 2
+  replicas: 1
   template:
     spec:
       containers:
         - name: vote
           resources:
             requests:
-              cpu: 250m
-              memory: 512Mi
+              cpu: 100m
+              memory: 256Mi
             limits:
               cpu: 500m
               memory: 1Gi
@@ -23,18 +23,18 @@ kind: Deployment
 metadata:
   name: result
 spec:
-  replicas: 2
+  replicas: 1
   template:
     spec:
       containers:
         - name: result
           resources:
             requests:
+              cpu: 50m
+              memory: 128Mi
+            limits:
               cpu: 250m
               memory: 256Mi
-            limits:
-              cpu: 500m
-              memory: 512Mi
 ---
 # ----- Worker: production resource limits and replicas -----
 apiVersion: apps/v1
@@ -42,18 +42,18 @@ kind: Deployment
 metadata:
   name: worker
 spec:
-  replicas: 2
+  replicas: 1
   template:
     spec:
       containers:
         - name: worker
           resources:
             requests:
+              cpu: 50m
+              memory: 128Mi
+            limits:
               cpu: 250m
               memory: 256Mi
-            limits:
-              cpu: 500m
-              memory: 512Mi
 ---
 # ----- Vote HPA: production scaling limits -----
 apiVersion: autoscaling/v2
@@ -61,7 +61,7 @@ kind: HorizontalPodAutoscaler
 metadata:
   name: vote
 spec:
-  minReplicas: 2
+  minReplicas: 1
   maxReplicas: 10
 ---
 # ----- Result HPA: production scaling limits -----
@@ -70,7 +70,7 @@ kind: HorizontalPodAutoscaler
 metadata:
   name: result
 spec:
-  minReplicas: 2
+  minReplicas: 1
   maxReplicas: 10
 ---
 # ----- Vote Ingress: production host -----
