@@ -258,13 +258,15 @@ deploy-staging:
     - 'echo "Image tag: $IMAGE_TAG"'
     - echo "============================================"
 
+    # Set images in kustomization BEFORE apply (avoids placeholder image pulls)
+    - cd k8s/overlays/staging
+    - kustomize edit set image vote=$VOTE_IMAGE:$IMAGE_TAG
+    - kustomize edit set image result=$RESULT_IMAGE:$IMAGE_TAG
+    - kustomize edit set image worker=$WORKER_IMAGE:$IMAGE_TAG
+    - cd ../../..
+
     # Apply staging overlay (creates/updates deployments, services, HPA, ingress, configmaps, secrets)
     - kubectl apply -k k8s/overlays/staging -n $KUBE_NAMESPACE_STAGING
-
-    # Set the actual image tags (the base uses placeholder names)
-    - kubectl set image deployment/vote vote=$VOTE_IMAGE:$IMAGE_TAG -n $KUBE_NAMESPACE_STAGING
-    - kubectl set image deployment/result result=$RESULT_IMAGE:$IMAGE_TAG -n $KUBE_NAMESPACE_STAGING
-    - kubectl set image deployment/worker worker=$WORKER_IMAGE:$IMAGE_TAG -n $KUBE_NAMESPACE_STAGING
 
     # Annotate with deploy metadata for observability
     - |
@@ -338,13 +340,15 @@ promote-production:
       ]"
     - kubectl rollout status daemonset/image-prepuller -n $PREPULLER_NAMESPACE --timeout=120s
 
+    # Set images in kustomization BEFORE apply (avoids placeholder image pulls)
+    - cd k8s/overlays/production
+    - kustomize edit set image vote=$VOTE_IMAGE:$STAGING_TAG
+    - kustomize edit set image result=$RESULT_IMAGE:$STAGING_TAG
+    - kustomize edit set image worker=$WORKER_IMAGE:$STAGING_TAG
+    - cd ../../..
+
     # Apply production overlay
     - kubectl apply -k k8s/overlays/production -n $KUBE_NAMESPACE_PRODUCTION
-
-    # Set the SAME images that ran in staging
-    - kubectl set image deployment/vote vote=$VOTE_IMAGE:$STAGING_TAG -n $KUBE_NAMESPACE_PRODUCTION
-    - kubectl set image deployment/result result=$RESULT_IMAGE:$STAGING_TAG -n $KUBE_NAMESPACE_PRODUCTION
-    - kubectl set image deployment/worker worker=$WORKER_IMAGE:$STAGING_TAG -n $KUBE_NAMESPACE_PRODUCTION
 
     # Annotate with deploy metadata
     - |
