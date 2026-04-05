@@ -52,7 +52,7 @@ variables:
       > /kaniko/.docker/config.json
   interruptible: true
   rules:
-    - if: '$CI_COMMIT_BRANCH == "dev" || $CI_COMMIT_BRANCH == "main"'
+    - if: '$CI_COMMIT_BRANCH == "dev" || $CI_COMMIT_BRANCH == "develop" || $CI_COMMIT_BRANCH == "main"'
 
 .kubectl-base:
   image:
@@ -238,7 +238,7 @@ cache-images:
     - 'echo "Nodes cached: $NODE_COUNT"'
     - echo "============================================"
   rules:
-    - if: '$CI_COMMIT_BRANCH == "dev" || $CI_COMMIT_BRANCH == "main"'
+    - if: '$CI_COMMIT_BRANCH == "dev" || $CI_COMMIT_BRANCH == "develop" || $CI_COMMIT_BRANCH == "main"'
 
 # =================================================================
 # DEPLOY STAGE
@@ -300,7 +300,7 @@ deploy-staging:
     name: staging
     url: https://vote-staging.example.com
   rules:
-    - if: '$CI_COMMIT_BRANCH == "dev"'
+    - if: '$CI_COMMIT_BRANCH == "dev" || $CI_COMMIT_BRANCH == "develop"'
 
 # --- Promote to Production: runs on merge to main ---
 # Does NOT rebuild. Uses the exact image tag running in staging.
@@ -419,7 +419,7 @@ deploy-status:
     - echo "--- CLUSTER ---"
     - 'kubectl get nodes --no-headers | wc -l | xargs -I{} echo "Total nodes: {}"'
   rules:
-    - if: '$CI_COMMIT_BRANCH == "dev" || $CI_COMMIT_BRANCH == "main"'
+    - if: '$CI_COMMIT_BRANCH == "dev" || $CI_COMMIT_BRANCH == "develop" || $CI_COMMIT_BRANCH == "main"'
   allow_failure: true
 
 # =================================================================
