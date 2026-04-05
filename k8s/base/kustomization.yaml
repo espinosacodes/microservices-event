@@ -12,6 +12,8 @@ resources:
   - vote-ingress.yaml
   - result-ingress.yaml
 
-commonLabels:
-  app.kubernetes.io/part-of: microservices-demo
-  app.kubernetes.io/managed-by: kustomize
+labels:
+  - pairs:
+      app.kubernetes.io/part-of: microservices-demo
+      app.kubernetes.io/managed-by: kustomize
+    includeSelectors: false
