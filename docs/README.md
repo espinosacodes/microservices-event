@@ -13,7 +13,8 @@ La aplicacion consta de 3 microservicios + infraestructura:
 | **vote** | Java (Spring Boot) | 8080 | Recibe votos via web UI |
 | **worker** | Go | - | Consume eventos de Kafka, escribe en PostgreSQL |
 | **result** | Node.js (Express) | 80 | Muestra resultados en tiempo real via WebSocket |
-| **infrastructure** | - | - | PostgreSQL + Kafka (KRaft) |
+
+Infraestructura: PostgreSQL + Kafka (KRaft mode)
 
 ## Flujo de Datos
 
@@ -25,22 +26,49 @@ Browser → Vote Service → Kafka (topic: votes) → Worker → PostgreSQL → 
 
 ```
 microservices-demo/
-├── .gitlab-ci.yml              # Pipeline orquestador
-├── vote/                       # Servicio de votacion (Java)
-│   ├── chart/                  # Helm chart + values por ambiente
-│   └── .gitlab-ci.yml          # Pipeline del servicio
+├── .gitlab-ci.yml              # Pipeline unificado (test/build/cache/deploy/release/rollback)
+├── vote/                       # Servicio de votacion (Java/Spring Boot)
+│   └── Dockerfile              # Multi-stage: Maven → JRE Alpine
 ├── worker/                     # Procesador de votos (Go)
-│   ├── chart/
-│   └── .gitlab-ci.yml
+│   └── Dockerfile              # Multi-stage: Go → Alpine
 ├── result/                     # Visualizacion de resultados (Node.js)
-│   ├── chart/
-│   └── .gitlab-ci.yml
-├── infrastructure/             # Helm chart: PostgreSQL + Kafka
+│   └── Dockerfile              # Multi-stage: Node builder → Node Alpine
+├── k8s/                        # Manifiestos Kubernetes (Kustomize)
+│   ├── base/                   # Deployments, Services, HPAs, Ingresses
+│   └── overlays/
+│       ├── staging/            # ConfigMaps, Secrets, patches staging
+│       └── production/         # ConfigMaps, Secrets, patches production
 ├── terraform/                  # IaC para GKE en GCP
 │   ├── modules/                # Modulos: vpc, gke, artifact-registry, iam
-│   └── environments/           # tfvars por ambiente
+│   ├── environments/           # tfvars por ambiente
+│   └── .gitlab-ci.yml          # Pipeline de infraestructura
 └── docs/                       # Documentacion del proyecto
 ```
+
+## Pipeline CI/CD
+
+Pipeline unificado con 6 etapas y patron **Build-Once, Deploy-Anywhere**:
+
+| Etapa | Jobs | Cuando |
+|-------|------|--------|
+| **Test** | test-vote, test-result, test-worker, test-docker-build | Merge Requests |
+| **Build** | build-vote, build-result, build-worker (Kaniko) | dev, main |
+| **Cache** | cache-images (DaemonSet prepuller) | dev, main |
+| **Deploy** | deploy-staging (auto) / promote-production (manual) | dev / main |
+| **Release** | create-release (semver + changelog) | main (post-deploy) |
+| **Rollback** | rollback (kubectl rollout undo) | Manual |
+
+## Tiempos Medidos
+
+| Metrica | Resultado |
+|---------|-----------|
+| Build (3 servicios en paralelo) | ~38s |
+| Cache de imagenes (todos los nodos) | ~55-65s |
+| Deploy Worker (Go) | **~1-4s** |
+| Deploy Result (Node.js) | **~3-6s** |
+| Deploy Vote (Spring Boot) | ~39-69s (JVM startup) |
+| Rollback (undo commands) | **~2.5s** |
+| Production deploy (update) | **~1s rollout** |
 
 ## Inicio Rapido
 
@@ -48,9 +76,8 @@ microservices-demo/
 
 - Google Cloud SDK (`gcloud`)
 - Terraform >= 1.5
-- Helm >= 3.14
 - kubectl
-- Docker
+- Docker (para builds locales)
 
 ### 1. Configurar GCP
 
@@ -78,14 +105,20 @@ gcloud container clusters get-credentials microservices-demo-staging \
 ### 4. Desplegar Servicios
 
 ```bash
-# Infraestructura (Kafka + PostgreSQL)
-helm install infrastructure ./infrastructure -f infrastructure/values-staging.yaml -n staging --create-namespace
+# Via pipeline (recomendado): push a branch dev
+git push origin dev
 
-# Servicios
-helm install vote ./vote/chart -f vote/chart/values-staging.yaml -n staging
-helm install worker ./worker/chart -f worker/chart/values-staging.yaml -n staging
-helm install result ./result/chart -f result/chart/values-staging.yaml -n staging
+# O manualmente:
+kubectl apply -k k8s/overlays/staging -n staging
 ```
+
+## Variables de GitLab CI
+
+| Variable | Tipo | Descripcion |
+|----------|------|-------------|
+| `KUBECONFIG` | File | Kubeconfig para el cluster GKE |
+| `KUBE_NAMESPACE_STAGING` | Variable | Namespace de staging |
+| `KUBE_NAMESPACE_PRODUCTION` | Variable | Namespace de produccion |
 
 ## Documentacion
 
@@ -94,15 +127,6 @@ helm install result ./result/chart -f result/chart/values-staging.yaml -n stagin
 - [Patrones Cloud](CLOUD_PATTERNS.md)
 - [Guia de Pipelines](PIPELINE_GUIDE.md)
 - [Guia de Terraform](TERRAFORM_GUIDE.md)
-
-## Variables de GitLab CI
-
-| Variable | Descripcion |
-|----------|-------------|
-| `GCP_PROJECT_ID` | ID del proyecto en GCP |
-| `GCP_REGION` | Region de GCP (default: us-central1) |
-| `GCP_SA_KEY` | JSON key del service account de GitLab CI |
-| `TF_STATE_BUCKET` | Nombre del bucket GCS para estado de Terraform |
 
 ## Metodologia
 

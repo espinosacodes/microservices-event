@@ -1,6 +1,6 @@
 # Patrones de Diseno Cloud
 
-Este proyecto implementa 4 patrones de diseno cloud nativos:
+Este proyecto implementa 5 patrones de diseno cloud nativos:
 
 ---
 
@@ -41,7 +41,7 @@ graph LR
 
 ### Beneficios
 
-- Cada lado escala independientemente
+- Cada lado escala independientemente (HPAs separados para vote y result)
 - El lado de escritura puede usar colas para manejar picos de carga
 - El lado de lectura puede usar cache o replicas de lectura
 - Diferentes modelos de datos optimizados para cada operacion
@@ -114,8 +114,8 @@ graph TB
     subgraph "Kubernetes Cluster"
         ING[NGINX Ingress Controller<br/>Gateway]
 
-        ING -->|/vote/*| VOTE[Vote Service<br/>:8080]
-        ING -->|/result/*| RESULT[Result Service<br/>:80]
+        ING -->|vote.example.com| VOTE[Vote Service<br/>:8080]
+        ING -->|result.example.com| RESULT[Result Service<br/>:80]
 
         VOTE --> K[Kafka]
         K --> W[Worker]
@@ -126,13 +126,13 @@ graph TB
     CLIENT -->|HTTPS| ING
 ```
 
-**Configuracion via Kubernetes Ingress:**
-- Una sola URL externa para toda la aplicacion
-- Enrutamiento basado en paths: `/vote/*` y `/result/*`
+**Configuracion via Kubernetes Ingress (Kustomize):**
+- Hosts separados: `vote-staging.example.com`, `result-staging.example.com`
+- Enrutamiento basado en host con Ingress resources
 - TLS termination en el Ingress
-- Annotations para configurar CORS, rate limiting, etc.
+- Configuracion por ambiente via Kustomize overlays
 
-**Ingress por servicio (Helm chart):**
+**Ejemplo de Ingress (k8s/base/vote-ingress.yaml):**
 ```yaml
 apiVersion: networking.k8s.io/v1
 kind: Ingress
@@ -140,7 +140,8 @@ metadata:
   name: vote
 spec:
   rules:
-    - http:
+    - host: vote.example.com
+      http:
         paths:
           - path: /
             pathType: Prefix
@@ -153,9 +154,9 @@ spec:
 
 ### Beneficios
 
-- Simplifica la experiencia del cliente (un solo endpoint)
-- Centraliza preocupaciones transversales
-- Facilita deployments canary via annotations del Ingress
+- Simplifica la experiencia del cliente (endpoint unificado)
+- Centraliza preocupaciones transversales (TLS, CORS, rate limiting)
+- Configuracion declarativa via Kustomize overlays por ambiente
 - Abstrae la topologia interna de servicios
 
 ---
@@ -203,17 +204,72 @@ graph TB
 - Usa la libreria Sarama para consumir del topic `votes`
 - Consume desde la particion 0 del topic
 
-**Extensibilidad:**
-- Agregar un nuevo consumidor (ej: analytics) no requiere modificar el publisher
-- Kafka consumer groups permiten procesamiento paralelo y balanceo de carga
-- Cada consumer group mantiene su propio offset
-
 ### Beneficios
 
 - Bajo acoplamiento entre servicios
 - Escalabilidad horizontal via consumer groups
 - Extensibilidad: agregar consumidores sin modificar productores
 - Resiliencia: si un consumidor falla, los mensajes permanecen en Kafka
+
+---
+
+## 5. Immutable Infrastructure (Build-Once, Deploy-Anywhere)
+
+### Descripcion
+
+Las imagenes de contenedor se construyen UNA sola vez con un tag inmutable (SHA del commit) y se promueven entre ambientes sin reconstruir. La configuracion se inyecta en runtime via ConfigMaps y Secrets.
+
+### Implementacion en el Proyecto
+
+```mermaid
+graph LR
+    subgraph "Build Stage (una vez)"
+        BUILD[Kaniko Build] -->|push| REG[GitLab Container Registry<br/>vote:sha-abc123<br/>result:sha-abc123<br/>worker:sha-abc123]
+    end
+
+    subgraph "Cache Stage"
+        REG -->|pre-pull| DS[DaemonSet Prepuller<br/>en TODOS los nodos]
+    end
+
+    subgraph "Deploy Staging"
+        REG -->|same image| STG[Staging<br/>+ ConfigMap staging<br/>+ Secret staging]
+    end
+
+    subgraph "Promote Production"
+        REG -->|same image| PROD[Production<br/>+ ConfigMap prod<br/>+ Secret prod]
+    end
+```
+
+**Artefactos inmutables:**
+- Imagenes taggeadas con SHA del commit: `vote:sha-abc12345`
+- Nunca se reconstruyen para otro ambiente
+- La misma imagen exacta se promueve de staging a production
+
+**Configuracion inyectada en runtime:**
+```yaml
+# k8s/overlays/staging/kustomization.yaml
+configMapGenerator:
+  - name: app-config
+    literals:
+      - KAFKA_BOOTSTRAP_SERVERS=kafka.staging:9092
+      - DATABASE_HOST=postgresql.staging
+secretGenerator:
+  - name: app-secrets
+    literals:
+      - DATABASE_PASSWORD=okteto
+```
+
+**Pre-caching con DaemonSet:**
+- Un DaemonSet con initContainers fuerza la descarga de imagenes en TODOS los nodos
+- `imagePullPolicy: IfNotPresent` en los deployments asegura cero pull durante rollout
+- Resultado: deploys en ~1-6s para Go/Node.js (JVM tarda ~40s por startup)
+
+### Beneficios
+
+- Garantia de que lo que se prueba en staging es exactamente lo que va a produccion
+- Deploys rapidos (~1s) al tener imagenes pre-cacheadas
+- Rollbacks instantaneos via `kubectl rollout undo` (revision anterior ya cacheada)
+- Configuracion desacoplada del codigo
 
 ---
 
@@ -239,16 +295,22 @@ graph TB
         GW["Ingress Controller"]
     end
 
+    subgraph "Immutable Infrastructure"
+        IMM["Build Once → Deploy Anywhere"]
+    end
+
     GW -->|route /vote| CMD
     GW -->|route /result| QRY
     CMD -->|produce events| ES
     ES -->|consume events| QRY
     PUB -.->|implements| CMD
     SUB -.->|implements| ES
+    IMM -.->|deploys all| GW
 ```
 
-Los 4 patrones trabajan juntos:
+Los 5 patrones trabajan juntos:
 1. **API Gateway** enruta las peticiones al lado correcto del **CQRS**
 2. El **Command side** del CQRS produce eventos usando **Pub/Sub**
 3. Los eventos se almacenan en el **Event Log** (Event Sourcing)
 4. Los **Subscribers** construyen las vistas materializadas para el **Query side**
+5. **Immutable Infrastructure** garantiza deploys consistentes y rapidos para todos los servicios
