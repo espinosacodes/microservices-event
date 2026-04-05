@@ -278,9 +278,9 @@ deploy-staging:
           --overwrite
       done
 
-    # Wait for all rollouts in parallel
+    # Wait for all rollouts in parallel (vote needs 180s for JVM startup on limited CPU)
     - ROLLOUT_START=$(date +%s)
-    - kubectl rollout status deployment/vote -n $KUBE_NAMESPACE_STAGING --timeout=60s &
+    - kubectl rollout status deployment/vote -n $KUBE_NAMESPACE_STAGING --timeout=180s &
     - kubectl rollout status deployment/result -n $KUBE_NAMESPACE_STAGING --timeout=60s &
     - kubectl rollout status deployment/worker -n $KUBE_NAMESPACE_STAGING --timeout=60s &
     - wait
@@ -357,9 +357,9 @@ promote-production:
           --overwrite
       done
 
-    # Wait for all rollouts in parallel
+    # Wait for all rollouts in parallel (vote needs 180s for JVM startup on limited CPU)
     - ROLLOUT_START=$(date +%s)
-    - kubectl rollout status deployment/vote -n $KUBE_NAMESPACE_PRODUCTION --timeout=60s &
+    - kubectl rollout status deployment/vote -n $KUBE_NAMESPACE_PRODUCTION --timeout=180s &
     - kubectl rollout status deployment/result -n $KUBE_NAMESPACE_PRODUCTION --timeout=60s &
     - kubectl rollout status deployment/worker -n $KUBE_NAMESPACE_PRODUCTION --timeout=60s &
     - wait
