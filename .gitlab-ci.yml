@@ -378,9 +378,9 @@ promote-production:
   environment:
     name: production
     url: https://vote.example.com
-  when: manual
   rules:
     - if: '$CI_COMMIT_BRANCH == "main"'
+      when: manual
 
 # --- Deploy Status: observability printout ---
 deploy-status:
